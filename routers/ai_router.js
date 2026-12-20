@@ -4,8 +4,6 @@ const OpenAI = require("openai");
 const { Case } = require("../models/cases");
 const { Message } = require("../models/debate_messages");
 const {DebateAnalysis} = require("../models/debate_analysis");
-const { requireAuth } = require("./auth_router");
-const { requireSubscription } = require("./subscription");
 
 const router = express.Router();
 
@@ -495,7 +493,7 @@ async function finalizeCaseRuling(caseId) {
   return ruling;
 }
 
-router.post("/ruling", requireAuth, requireSubscription, async (req, res) => {
+router.post("/ruling", async (req, res) => {
   try {
     const { caseId, roomCode } = req.body;
 
@@ -513,14 +511,6 @@ router.post("/ruling", requireAuth, requireSubscription, async (req, res) => {
 
     if (!debateCase) {
       return res.status(404).json({ error: "Debate case not found." });
-    }
-
-    const isParticipant =
-      debateCase.userOneId === req.user.id ||
-      debateCase.userTwoId === req.user.id;
-
-    if (!isParticipant) {
-      return res.status(403).json({ error: "Not part of this debate." });
     }
 
     const ruling = await finalizeCaseRuling(debateCase.id);

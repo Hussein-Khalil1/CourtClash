@@ -16,26 +16,6 @@ const User = sequelize.define("User", {
     allowNull: false,
     unique: true, 
   },
-  stripeCustomerId: {
-    type: DataTypes.STRING,
-    allowNull: true,
-  },
-  stripeSubscriptionId: {
-    type: DataTypes.STRING,
-    allowNull: true,
-  },
-  subscriptionStatus: {
-    type: DataTypes.STRING,
-    allowNull: true,
-  },
-  subscriptionPlan: {
-    type: DataTypes.STRING,
-    allowNull: true,
-  },
-  currentPeriodEnd: {
-    type: DataTypes.DATE,
-    allowNull: true,
-  },
 });
 
 function linkUserModels({ Case, Message }) {

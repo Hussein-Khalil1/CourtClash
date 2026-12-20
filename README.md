@@ -1,6 +1,6 @@
 
 ## Proposal
-We are proposing a subscription based real time debate web application where two users can join a private debate room and argue opposite sides of a topic. Users will sign in using Google OAuth 2.0 and subscribe through Stripe sandbox before creating or joining rooms.
+We are proposing a subscription based real time debate web application where two users can join a private debate room and argue opposite sides of a topic.
 
 Each debate will have a topic, two participants, assigned sides, and a fixed turn based structure. This keeps the debate fair because both users will take turns giving arguments and rebuttals. As the debate happens, the system will store the transcript and room state in the database.
 
@@ -23,9 +23,7 @@ CourtClash uses AI as a debate referee. It follows the debate as it happens so t
 
 Assignees will be in brackets on the same line.
 
-Authentication: Google for our OAuth 2.0 provider. 
-
-Real-time Enablement: We're using socket.io and socket.io-client. Connections share Express sessions and Passport authentication.
+Real-time Enablement: We're using socket.io and socket.io-client.
 
 AI Integration with MCP / Tools: 
 

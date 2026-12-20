@@ -1,8 +1,5 @@
 const express = require("express");
 const http = require("http");
-const session = require("express-session");
-const passport = require("passport");
-const GoogleStrategy = require("passport-google-oauth20").Strategy;
 const { Server } = require("socket.io");
 const dotenv = require("dotenv");
 const { sequelize } = require("./datasource");
@@ -15,15 +12,7 @@ const { Message, linkMessageModels } = require("./models/debate_messages");
 
 const { DebateAnalysis, linkDebateAnalysisModels} = require("./models/debate_analysis");
 
-const { router: authRouter } = require("./routers/auth_router");
-const checkoutRouter = require("./routers/checkout");
-const casesRouter = require("./routers/cases_router");
-const webhookRouter = require("./routers/webhooks");
 const { router: aiRouter, getAiRuling, analyzeDebateTurn} = require("./routers/ai_router");
-const {
-  hasActiveSubscription,
-  userIsSubscribed,
-} = require("./routers/subscription");
 
 const dbStuff = { User, Case, Message,DebateAnalysis };
 linkUserModels(dbStuff);
@@ -38,88 +27,9 @@ const frontendUrl = (
   process.env.FRONTEND_URL || "http://localhost:3000"
 ).replace(/\/+$/, "");
 
-const middleware = session({
-  secret: process.env.SESSION_SECRET,
-  resave: false,
-  saveUninitialized: false,
-});
-
-app.use(
-  "/api/webhooks/stripe",
-  express.raw({ type: "application/json" }),
-  webhookRouter,
-);
 app.use(express.json());
-app.use(middleware);
-app.use(passport.initialize());
-app.use(passport.session());
-
-passport.serializeUser((user, done) => {
-  done(null, user.id);
-});
-
-passport.deserializeUser(async (id, done) => {
-  try {
-    const user = await User.findByPk(id);
-
-    if (!user) {
-      return done(null, false);
-    }
-
-    done(null, user);
-  } catch (error) {
-    done(error, null);
-  }
-});
-
-passport.use(
-  new GoogleStrategy(
-    {
-      clientID: process.env.GOOGLE_CLIENT_ID,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-      callbackURL: process.env.GOOGLE_CALLBACK_URL,
-    },
-    async (accessToken, refreshToken, profile, done) => {
-      try {
-        let email = null;
-        if (profile.emails && profile.emails.length > 0) {
-          email = profile.emails[0].value;
-        }
-
-        if (!email) {
-          return done(
-            new Error("Google account did not provide an email"),
-            null,
-          );
-        }
-
-        let user = await User.findOne({
-          where: { email: email },
-        });
-
-        if (!user) {
-
-          user = await User.create({
-            name: profile.displayName,
-            email: email,
-            subscriptionStatus: null,
-          });
-          
-        }
-
-        done(null, user);
-      } catch (error) {
-        done(error, null);
-      }
-    },
-  ),
-);
-
 app.use(express.static("static"));
-app.use("/auth", authRouter);
 app.use("/ai", aiRouter);
-app.use("/api", checkoutRouter);
-app.use("/api", casesRouter);
 
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -128,10 +38,6 @@ const io = new Server(server, {
     credentials: true,
   },
 });
-
-io.engine.use(middleware);
-io.engine.use(passport.initialize());
-io.engine.use(passport.session());
 
 const MAX_ARGUMENTS_PER_PLAYER = 3;
 const MAX_ARGUMENTS_TOTAL = MAX_ARGUMENTS_PER_PLAYER * 2;
@@ -226,33 +132,12 @@ function getPlayerName(debateCase, userId) {
   return "Unknown";
 }
 
-const SUBSCRIPTION_REQUIRED_MESSAGE =
-  "An active CourtClash subscription is required to enter the chamber.";
-
-io.use((socket, next) => {
-  if (!socket.request.user) {
-    return next(new Error("You must be signed in to use debate rooms."));
-  }
-
-  if (!hasActiveSubscription(socket.request.user)) {
-    return next(new Error(SUBSCRIPTION_REQUIRED_MESSAGE));
-  }
-
-  next();
-});
-
 io.on("connection", (socket) => {
-  const user = socket.request.user;
+  // TODO: no authentication yet. Player identity must be rebuilt.
+  const user = null;
 
   socket.on("room:create", async (data, callback) => {
     try {
-      if (!(await userIsSubscribed(user.id))) {
-        return callback({
-          error: SUBSCRIPTION_REQUIRED_MESSAGE,
-          code: "subscription_required",
-        });
-      }
-
       const topic = data.topic.trim();
       const userOneSide = data.userOneSide.trim();
       const userTwoSide = data.userTwoSide.trim();
@@ -281,13 +166,6 @@ io.on("connection", (socket) => {
 
   socket.on("room:join", async (data, callback) => {
     try {
-      if (!(await userIsSubscribed(user.id))) {
-        return callback({
-          error: SUBSCRIPTION_REQUIRED_MESSAGE,
-          code: "subscription_required",
-        });
-      }
-
       const roomCode = data.roomCode.trim().toUpperCase();
       const debateCase = await Case.findOne({ where: { roomCode } });
 
@@ -314,13 +192,6 @@ io.on("connection", (socket) => {
 
   socket.on("room:message", async (data, callback) => {
     try {
-      if (!(await userIsSubscribed(user.id))) {
-        return callback({
-          error: SUBSCRIPTION_REQUIRED_MESSAGE,
-          code: "subscription_required",
-        });
-      }
-
       const roomCode = data.roomCode.trim().toUpperCase();
       const content = data.content.trim();
       const debateCase = await Case.findOne({ where: { roomCode } });
@@ -414,13 +285,6 @@ io.on("connection", (socket) => {
 
   socket.on("room:ruling", async (data, callback) => {
     try {
-      if (!(await userIsSubscribed(user.id))) {
-        return callback({
-          error: SUBSCRIPTION_REQUIRED_MESSAGE,
-          code: "subscription_required",
-        });
-      }
-
       const roomCode = data.roomCode.trim().toUpperCase();
       const debateCase = await Case.findOne({ where: { roomCode } });
 
